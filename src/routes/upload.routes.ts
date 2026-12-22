@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { verifyToken, verifyRole } from "../middlewares/auth.js";
 import { uploadImage } from "../middlewares/upload.js";
-import { uploadToImgbb } from "../services/imgbb.js";
+import { uploadToCloudinary } from "../services/cloudinary.js";
 import { AppError } from "../utils/AppError.js";
 
 const router = Router();
@@ -12,7 +12,7 @@ const router = Router();
 router.post("/image", verifyToken, verifyRole("owner", "admin"), uploadImage, async (req: Request, res: Response) => {
   if (!req.file) throw new AppError(400, "Choose an image to upload");
 
-  const url = await uploadToImgbb(req.file.buffer, req.file.originalname);
+  const url = await uploadToCloudinary(req.file.buffer, req.file.mimetype);
   res.status(201).json({ success: true, message: "Image uploaded", data: { url } });
 });
 

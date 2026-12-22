@@ -21,8 +21,11 @@ const envSchema = z.object({
   SSLC_STORE_PASSWORD: z.string().optional(),
   // "true" only with a real (live) store. Default: sandbox, where no real money moves.
   SSLC_IS_LIVE: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
-  // ImgBB key for vehicle photo uploads. Kept on the server so the browser never sees it.
-  IMGBB_API_KEY: z.string().optional(),
+  // Cloudinary account for vehicle photo uploads. The secret stays on the server:
+  // the browser sends photos to us, and we upload them to Cloudinary.
+  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  CLOUDINARY_API_KEY: z.string().optional(),
+  CLOUDINARY_API_SECRET: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
