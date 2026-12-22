@@ -1,6 +1,8 @@
 import type { Request, Response } from "express";
 import { Vehicle } from "../models/vehicle.model.js";
+import { Booking, datesHeldFilter } from "../models/booking.model.js";
 import { AppError } from "../utils/AppError.js";
+import { toDate, todayInDhaka } from "../utils/dates.js";
 import {
   listVehiclesQuerySchema,
   type CreateVehicleInput,
@@ -111,7 +113,16 @@ export async function updateVehicle(req: Request, res: Response) {
 // DELETE /api/vehicles/:id (owner of this vehicle, or admin)
 export async function deleteVehicle(req: Request, res: Response) {
   const vehicle = await findVehicleForEdit(req.params.id as string, req.user!);
-  // TODO (booking step): refuse to delete a vehicle that has upcoming bookings
+  // A customer may have paid for this vehicle: do not let it disappear under them
+  const hasUpcomingBookings = await Booking.exists({
+    vehicle: vehicle._id,
+    endDate: { $gte: toDate(todayInDhaka()) },
+    ...datesHeldFilter(),
+  });
+  if (hasUpcomingBookings) {
+    throw new AppError(400, "This vehicle has upcoming bookings. Hide it instead of deleting it.");
+  }
+
   await vehicle.deleteOne();
   res.json({ success: true, message: "Vehicle deleted" });
 }

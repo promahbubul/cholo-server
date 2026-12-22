@@ -22,6 +22,10 @@ const vehicleSchema = new Schema(
     description: { type: String, default: "", trim: true },
     // The owner can hide a vehicle from the listing without deleting it
     isAvailable: { type: Boolean, default: true },
+    // Not real data: every booking writes to this field inside its transaction.
+    // Two bookings for the same vehicle at the same moment then write to the same
+    // document, MongoDB lets only one go first, and the other retries and sees the clash.
+    bookingLock: { type: Number, default: 0, select: false },
   },
   { timestamps: true }
 );
