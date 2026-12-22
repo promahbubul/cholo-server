@@ -24,9 +24,11 @@ export function verifyJwt(token: string) {
 const cookieOptions = {
   httpOnly: true, // JavaScript in the browser cannot read it → safe from XSS token theft
   secure: isProduction, // HTTPS only in production
-  // Client and server live on different domains in production (e.g. Vercel + Render),
-  // and cross-site cookies need sameSite "none" (which requires secure: true).
-  sameSite: isProduction ? ("none" as const) : ("lax" as const),
+  // The browser never talks to this server directly: the Next.js client forwards /api/*
+  // here (rewrites), so to the browser the cookie belongs to the client's own domain.
+  // A first-party cookie works with "lax", which also blocks most CSRF attacks, and is
+  // not blocked by browsers that refuse third-party cookies (Safari, incognito Chrome).
+  sameSite: "lax" as const,
 };
 
 export function setAuthCookie(res: Response, token: string) {
