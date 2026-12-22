@@ -1,4 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
+import mongoose from "mongoose";
+import { z } from "zod";
 import { AppError } from "../utils/AppError.js";
 import { isProduction } from "../config/env.js";
 
@@ -12,6 +14,20 @@ export function notFound(req: Request, res: Response) {
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
   if (err instanceof AppError) {
     return res.status(err.statusCode).json({ success: false, message: err.message });
+  }
+
+  // Thrown by schema.parse(), e.g. a bad query string like ?page=abc
+  if (err instanceof z.ZodError) {
+    return res.status(400).json({
+      success: false,
+      message: "Validation failed",
+      errors: z.flattenError(err).fieldErrors,
+    });
+  }
+
+  // An id in the URL that is not a valid MongoDB ObjectId, e.g. /api/vehicles/123
+  if (err instanceof mongoose.Error.CastError) {
+    return res.status(400).json({ success: false, message: `Invalid ${err.path}` });
   }
 
   // MongoDB duplicate key error, e.g. an email that is already registered
