@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { Booking, datesHeldFilter, type BookingStatus } from "../models/booking.model.js";
+import { Payment } from "../models/payment.model.js";
 import { Vehicle } from "../models/vehicle.model.js";
 import type { UserRole } from "../models/user.model.js";
 import { AppError } from "../utils/AppError.js";
@@ -41,7 +42,8 @@ async function sendBookingList(req: Request, res: Response, baseFilter: Record<s
       .skip((q.page - 1) * q.limit)
       .limit(q.limit)
       .populate("vehicle", "title type images location")
-      .populate("customer", "name email photo"),
+      .populate("customer", "name email photo")
+      .populate("owner", "name email photo"), // the admin list shows whose vehicle it is
     Booking.countDocuments(filter),
   ]);
 
@@ -181,8 +183,19 @@ export async function updateBookingStatus(req: Request, res: Response) {
     throw new AppError(400, "A booking cannot be completed before it starts");
   }
 
+  const wasPaid = booking.status === "paid" || booking.status === "approved";
   booking.status = nextStatus;
   await booking.save();
+
+  // Money was already taken for this booking: flag the payment so the admin sees
+  // that a refund is due (counted as "refunds needed" on the admin dashboard)
+  if (wasPaid && nextStatus === "cancelled") {
+    await Payment.updateOne(
+      { booking: booking._id, status: "success" },
+      { note: `Booking cancelled by ${roleHere} after payment. Refund needed.` }
+    );
+  }
+
   res.json({ success: true, message: `Booking ${nextStatus}`, data: booking });
 }
 

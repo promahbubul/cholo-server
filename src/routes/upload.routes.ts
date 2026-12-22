@@ -12,8 +12,17 @@ const router = Router();
 router.post("/image", verifyToken, verifyRole("owner", "admin"), uploadImage, async (req: Request, res: Response) => {
   if (!req.file) throw new AppError(400, "Choose an image to upload");
 
-  const url = await uploadToCloudinary(req.file.buffer, req.file.mimetype);
+  const url = await uploadToCloudinary(req.file.buffer, req.file.mimetype, "vehicles");
   res.status(201).json({ success: true, message: "Image uploaded", data: { url } });
+});
+
+// POST /api/uploads/avatar (any logged-in user), form field "image": a profile photo.
+// It only returns the URL; PATCH /api/users/me saves it on the profile.
+router.post("/avatar", verifyToken, uploadImage, async (req: Request, res: Response) => {
+  if (!req.file) throw new AppError(400, "Choose an image to upload");
+
+  const url = await uploadToCloudinary(req.file.buffer, req.file.mimetype, "avatars");
+  res.status(201).json({ success: true, message: "Photo uploaded", data: { url } });
 });
 
 export default router;

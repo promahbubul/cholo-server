@@ -2,7 +2,9 @@ import crypto from "node:crypto";
 import { env } from "../config/env.js";
 import { AppError } from "../utils/AppError.js";
 
-const FOLDER = "cholo/vehicles"; // all vehicle photos go into this Cloudinary folder
+// Cloudinary folders: vehicle photos and profile photos are kept apart
+export const UPLOAD_FOLDERS = { vehicles: "cholo/vehicles", avatars: "cholo/avatars" } as const;
+type UploadFolder = keyof typeof UPLOAD_FOLDERS;
 
 type CloudinaryResponse = {
   secure_url?: string;
@@ -25,11 +27,11 @@ function sign(params: Record<string, string>, secret: string) {
 }
 
 // Sends an image to Cloudinary and returns its public https URL
-export async function uploadToCloudinary(file: Buffer, mimetype: string) {
+export async function uploadToCloudinary(file: Buffer, mimetype: string, folder: UploadFolder) {
   const { CLOUDINARY_CLOUD_NAME: cloud, CLOUDINARY_API_KEY: apiKey, CLOUDINARY_API_SECRET: secret } = env;
   if (!cloud || !apiKey || !secret) throw new AppError(500, "Image upload is not configured");
 
-  const params = { folder: FOLDER, timestamp: String(Math.floor(Date.now() / 1000)) };
+  const params = { folder: UPLOAD_FOLDERS[folder], timestamp: String(Math.floor(Date.now() / 1000)) };
 
   const form = new FormData();
   // The file as a data URI: "data:image/png;base64,iVBORw0..."
