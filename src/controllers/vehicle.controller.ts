@@ -3,17 +3,12 @@ import { Vehicle } from "../models/vehicle.model.js";
 import { Booking, datesHeldFilter } from "../models/booking.model.js";
 import { AppError } from "../utils/AppError.js";
 import { toDate, todayInDhaka } from "../utils/dates.js";
+import { escapeRegex } from "../utils/escapeRegex.js";
 import {
   listVehiclesQuerySchema,
   type CreateVehicleInput,
   type UpdateVehicleInput,
 } from "../validations/vehicle.validation.js";
-
-// Search text goes into a regular expression. Characters like ".", "*" or "("
-// have special meaning there, so we escape them to search for them literally.
-function escapeRegex(text: string) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 const SORT_MAP = {
   newest: { createdAt: -1 },

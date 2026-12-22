@@ -18,6 +18,18 @@ export function toYmd(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
+// The last `count` months in Bangladesh, oldest first.
+// lastMonths(3) in December 2026 → ["2026-10", "2026-11", "2026-12"]
+export function lastMonths(count: number) {
+  const [year, month] = todayInDhaka().split("-").map(Number) as [number, number];
+  const months: string[] = [];
+  for (let i = count - 1; i >= 0; i--) {
+    // Date.UTC handles going back past January: month -1 becomes December of the year before
+    months.push(new Date(Date.UTC(year, month - 1 - i, 1)).toISOString().slice(0, 7));
+  }
+  return months;
+}
+
 // 25 Dec to 27 Dec = 3 days (both the first and the last day count)
 export function countDays(start: Date, end: Date) {
   return Math.round((end.getTime() - start.getTime()) / DAY_MS) + 1;
