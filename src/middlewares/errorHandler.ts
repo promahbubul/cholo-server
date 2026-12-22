@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import mongoose from "mongoose";
+import multer from "multer";
 import { z } from "zod";
 import { AppError } from "../utils/AppError.js";
 import { isProduction } from "../config/env.js";
@@ -23,6 +24,12 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
       message: "Validation failed",
       errors: z.flattenError(err).fieldErrors,
     });
+  }
+
+  // File upload problems, e.g. an image bigger than 2 MB
+  if (err instanceof multer.MulterError) {
+    const message = err.code === "LIMIT_FILE_SIZE" ? "Image must be 2 MB or smaller" : err.message;
+    return res.status(400).json({ success: false, message });
   }
 
   // An id in the URL that is not a valid MongoDB ObjectId, e.g. /api/vehicles/123

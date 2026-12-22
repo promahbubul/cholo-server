@@ -21,6 +21,8 @@ const envSchema = z.object({
   SSLC_STORE_PASSWORD: z.string().optional(),
   // "true" only with a real (live) store. Default: sandbox, where no real money moves.
   SSLC_IS_LIVE: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  // ImgBB key for vehicle photo uploads. Kept on the server so the browser never sees it.
+  IMGBB_API_KEY: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
