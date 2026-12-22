@@ -9,6 +9,11 @@ const envSchema = z.object({
   PORT: z.coerce.number().default(5000),
   MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
   CLIENT_URL: z.string().url(),
+  // Used to sign JWTs. Long and random, so nobody can guess it and forge tokens.
+  JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
+  // From Google Cloud Console. Optional so the server still starts without it;
+  // only Google login will refuse to work until it is set.
+  GOOGLE_CLIENT_ID: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

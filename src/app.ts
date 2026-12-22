@@ -2,6 +2,8 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { env } from "./config/env.js";
+import authRoutes from "./routes/auth.routes.js";
+import { notFound, errorHandler } from "./middlewares/errorHandler.js";
 
 const app = express();
 
@@ -19,5 +21,12 @@ app.use(cookieParser());
 app.get("/", (_req, res) => {
   res.json({ success: true, message: "Cholo server is running 🚗" });
 });
+
+// Routes
+app.use("/api/auth", authRoutes);
+
+// These two must come last: 404 for unknown routes, then the error handler
+app.use(notFound);
+app.use(errorHandler);
 
 export default app;
