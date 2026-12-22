@@ -42,5 +42,10 @@ export function datesHeldFilter(): QueryFilter<IBooking> {
   };
 }
 
-export type IBooking = InferSchemaType<typeof bookingSchema>;
+// Is this pending booking still inside its 30-minute hold?
+export function isHoldActive(createdAt: Date) {
+  return createdAt.getTime() >= Date.now() - PENDING_HOLD_MINUTES * 60 * 1000;
+}
+
+export type IBooking =InferSchemaType<typeof bookingSchema>;
 export const Booking = model("Booking", bookingSchema);

@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { BOOKING_STATUSES } from "../models/booking.model.js";
 import { todayInDhaka, toDate, countDays } from "../utils/dates.js";
+import { objectId, pagination } from "./common.js";
 
 export const MAX_BOOKING_DAYS = 30;
 
 const ymd = z.iso.date("Date must be in YYYY-MM-DD format"); // e.g. "2026-12-25"
-const objectId = z.string().regex(/^[a-f\d]{24}$/i, "Invalid id");
 
 // "YYYY-MM-DD" strings can be compared as plain text: "2026-12-25" < "2026-12-27"
 const dateRange = z
@@ -38,8 +38,7 @@ export const updateStatusSchema = z.object({
 // GET /api/bookings/my, /owner, / (admin)
 export const listBookingsQuerySchema = z.object({
   status: z.enum(BOOKING_STATUSES).optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(50).default(10),
+  ...pagination,
 });
 
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;

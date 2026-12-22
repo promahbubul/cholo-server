@@ -1,10 +1,10 @@
 import type { Request, Response } from "express";
-import mongoose, { type ClientSession, type Types } from "mongoose";
 import { Booking, datesHeldFilter, type BookingStatus } from "../models/booking.model.js";
 import { Vehicle } from "../models/vehicle.model.js";
 import type { UserRole } from "../models/user.model.js";
 import { AppError } from "../utils/AppError.js";
 import { toDate, toYmd, countDays, todayInDhaka } from "../utils/dates.js";
+import { assertDatesFree, withVehicleLock } from "../services/booking.service.js";
 import {
   listBookingsQuerySchema,
   type CreateBookingInput,
@@ -13,42 +13,6 @@ import {
 } from "../validations/booking.validation.js";
 
 type AuthUser = NonNullable<Request["user"]>;
-
-// ───────────────────────── The "no double booking" rule ─────────────────────────
-
-// Two date ranges overlap when each one starts before (or on the day) the other ends.
-//   existing: 10 ──── 15
-//   new:           13 ──── 18   → 10 <= 18 and 15 >= 13 → overlap
-async function assertDatesFree(
-  vehicleId: Types.ObjectId,
-  start: Date,
-  end: Date,
-  session: ClientSession,
-  ignoreBookingId?: Types.ObjectId // when editing a booking, do not compare it with itself
-) {
-  const clash = await Booking.exists({
-    vehicle: vehicleId,
-    startDate: { $lte: end },
-    endDate: { $gte: start },
-    ...datesHeldFilter(),
-    ...(ignoreBookingId && { _id: { $ne: ignoreBookingId } }),
-  }).session(session);
-
-  if (clash) throw new AppError(409, "This vehicle is already booked for some of these dates");
-}
-
-// Check-then-save has a race: two customers click "Book" at the same moment, both checks
-// see no clash, both save. To stop that, each booking first writes to the vehicle document
-// inside a transaction. MongoDB lets only one transaction write a document at a time, so the
-// second one fails with a write conflict, is retried automatically, and then sees the clash.
-async function withVehicleLock<T>(vehicleId: Types.ObjectId, work: (s: ClientSession) => Promise<T>) {
-  let result!: T;
-  await mongoose.connection.transaction(async (session) => {
-    await Vehicle.updateOne({ _id: vehicleId }, { $inc: { bookingLock: 1 } }, { session });
-    result = await work(session);
-  });
-  return result;
-}
 
 // ───────────────────────── Helpers ─────────────────────────
 

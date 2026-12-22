@@ -14,6 +14,13 @@ const envSchema = z.object({
   // From Google Cloud Console. Optional so the server still starts without it;
   // only Google login will refuse to work until it is set.
   GOOGLE_CLIENT_ID: z.string().optional(),
+  // This server's own public URL. SSLCommerz sends the customer back to it after paying.
+  SERVER_URL: z.string().url().default("http://localhost:5000"),
+  // SSLCommerz store credentials. Optional for the same reason as GOOGLE_CLIENT_ID.
+  SSLC_STORE_ID: z.string().optional(),
+  SSLC_STORE_PASSWORD: z.string().optional(),
+  // "true" only with a real (live) store. Default: sandbox, where no real money moves.
+  SSLC_IS_LIVE: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
 });
 
 const parsed = envSchema.safeParse(process.env);
