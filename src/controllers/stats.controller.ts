@@ -4,14 +4,17 @@ import { Booking, BOOKING_STATUSES, type BookingStatus } from "../models/booking
 import { Payment } from "../models/payment.model.js";
 import { Vehicle } from "../models/vehicle.model.js";
 import { User, USER_ROLES, type UserRole } from "../models/user.model.js";
+import { Withdrawal } from "../models/withdrawal.model.js";
+import { getOwnerBalance } from "../services/wallet.js";
+import { getCommissionPercent } from "../services/settings.js";
 import { toDate, todayInDhaka, lastMonths } from "../utils/dates.js";
 
 // Dashboard numbers. All counting and summing happens inside MongoDB with aggregate():
 // the database sends back a few numbers instead of thousands of documents.
 
 const CHART_MONTHS = 6;
-// Bookings whose money has been received
-const EARNING_STATUSES: BookingStatus[] = ["paid", "approved", "completed"];
+// Paid but not finished yet: the owner will earn this once the booking is completed
+const UPCOMING_STATUSES: BookingStatus[] = ["paid", "approved"];
 
 type CountRow = { _id: string; count: number };
 type SumRow = { _id: string | null; total: number };
@@ -81,18 +84,20 @@ export async function ownerStats(req: Request, res: Response) {
   const owner = new Types.ObjectId(req.user!.id);
   const months = lastMonths(CHART_MONTHS);
 
-  const [totalVehicles, availableVehicles, statusRows, earningRows, monthlyRows] = await Promise.all([
+  const [totalVehicles, availableVehicles, statusRows, upcomingRows, monthlyRows, balance] = await Promise.all([
     Vehicle.countDocuments({ owner }),
     Vehicle.countDocuments({ owner, isAvailable: true }),
     Booking.aggregate<CountRow>([{ $match: { owner } }, countBy("status")]),
     Booking.aggregate<SumRow>([
-      { $match: { owner, status: { $in: EARNING_STATUSES } } },
-      { $group: { _id: null, total: { $sum: "$totalPrice" } } },
+      { $match: { owner, status: { $in: UPCOMING_STATUSES } } },
+      { $group: { _id: null, total: { $sum: "$ownerEarning" } } },
     ]),
+    // Earnings after commission, in the month the booking was completed
     Booking.aggregate<SumRow>([
-      { $match: { owner, status: { $in: EARNING_STATUSES }, createdAt: { $gte: chartStart(months) } } },
-      sumByMonth("createdAt", "totalPrice"),
+      { $match: { owner, status: "completed", completedAt: { $gte: chartStart(months) } } },
+      sumByMonth("completedAt", "ownerEarning"),
     ]),
+    getOwnerBalance(req.user!.id),
   ]);
 
   const bookingsByStatus = toCounts(BOOKING_STATUSES, statusRows);
@@ -103,7 +108,9 @@ export async function ownerStats(req: Request, res: Response) {
       availableVehicles,
       totalBookings: Object.values(bookingsByStatus).reduce((a, b) => a + b, 0),
       pendingApprovals: bookingsByStatus.paid, // paid bookings wait for the owner to approve
-      totalEarnings: earningRows[0]?.total ?? 0,
+      totalEarnings: balance.earned, // after commission, completed bookings only
+      availableBalance: balance.available, // what they can withdraw right now
+      upcomingEarnings: upcomingRows[0]?.total ?? 0, // paid or approved, not completed yet
       bookingsByStatus,
       monthlyEarnings: toMonthly(months, monthlyRows),
     },
@@ -114,7 +121,7 @@ export async function ownerStats(req: Request, res: Response) {
 export async function adminStats(_req: Request, res: Response) {
   const months = lastMonths(CHART_MONTHS);
 
-  const [roleRows, blockedUsers, typeRows, statusRows, revenueRows, monthlyRows, refundsNeeded] =
+  const [roleRows, blockedUsers, typeRows, statusRows, revenueRows, monthlyRows, refundsNeeded, splitRows, withdrawRows, commissionPercent] =
     await Promise.all([
       User.aggregate<CountRow>([countBy("role")]),
       User.countDocuments({ isBlocked: true }),
@@ -129,12 +136,24 @@ export async function adminStats(_req: Request, res: Response) {
         sumByMonth("paidAt", "amount"),
       ]),
       Payment.countDocuments({ status: "success", note: /Refund needed/ }),
+      // Completed bookings: what the company kept, and what the owners earned
+      Booking.aggregate<{ commission: number; ownerEarning: number }>([
+        { $match: { status: "completed" } },
+        { $group: { _id: null, commission: { $sum: "$commissionAmount" }, ownerEarning: { $sum: "$ownerEarning" } } },
+      ]),
+      Withdrawal.aggregate<{ _id: string; total: number; count: number }>([
+        { $match: { status: { $in: ["pending", "completed"] } } },
+        { $group: { _id: "$status", total: { $sum: "$amount" }, count: { $sum: 1 } } },
+      ]),
+      getCommissionPercent(),
     ]);
 
   const usersByRole = toCounts<UserRole>(USER_ROLES, roleRows);
   const vehiclesByType = toCounts(["car", "bike"] as const, typeRows);
   const bookingsByStatus = toCounts(BOOKING_STATUSES, statusRows);
   const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+  const withdrawals = Object.fromEntries(withdrawRows.map((r) => [r._id, r]));
+  const ownersEarned = splitRows[0]?.ownerEarning ?? 0;
 
   res.json({
     success: true,
@@ -150,6 +169,15 @@ export async function adminStats(_req: Request, res: Response) {
       successfulPayments: revenueRows[0]?.count ?? 0,
       refundsNeeded,
       monthlyRevenue: toMonthly(months, monthlyRows),
+      commissionPercent,
+      totalCommission: splitRows[0]?.commission ?? 0, // the company's own income
+      // Money the company holds for owners: earned minus what was already sent.
+      // It goes down when the admin completes a withdrawal.
+      ownersPayable: ownersEarned - (withdrawals.completed?.total ?? 0),
+      pendingWithdrawals: {
+        count: withdrawals.pending?.count ?? 0,
+        amount: withdrawals.pending?.total ?? 0,
+      },
     },
   });
 }
