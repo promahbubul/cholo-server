@@ -1,4 +1,4 @@
-// Fills the database with demo owners, a demo customer and 14 vehicles,
+// Fills the database with demo owners, a demo customer, a demo admin and 14 vehicles,
 // so the live site is not empty and reviewers can try every role.
 // Run: pnpm seed:demo
 // Safe to run again: accounts and vehicles are updated in place (matched by email and
@@ -6,11 +6,11 @@
 import "dotenv/config";
 import mongoose from "mongoose";
 import { connectDB } from "../config/db.js";
-import { User } from "../models/user.model.js";
+import { User, type UserRole } from "../models/user.model.js";
 import { Vehicle } from "../models/vehicle.model.js";
-import { DEMO_CUSTOMER, DEMO_OWNERS, DEMO_PASSWORD, DEMO_VEHICLES } from "./demoData.js";
+import { DEMO_ADMIN, DEMO_CUSTOMER, DEMO_OWNERS, DEMO_PASSWORD, DEMO_VEHICLES } from "./demoData.js";
 
-async function upsertUser(name: string, email: string, role: "owner" | "customer") {
+async function upsertUser(name: string, email: string, role: UserRole) {
   const user = (await User.findOne({ email })) ?? new User({ email });
   user.set({ name, role, isBlocked: false, password: DEMO_PASSWORD, provider: "local" });
   await user.save(); // save() (not updateOne) so the pre("save") hook hashes the password
@@ -22,6 +22,7 @@ await connectDB();
 const owners = [];
 for (const o of DEMO_OWNERS) owners.push(await upsertUser(o.name, o.email, "owner"));
 await upsertUser(DEMO_CUSTOMER.name, DEMO_CUSTOMER.email, "customer");
+await upsertUser(DEMO_ADMIN.name, DEMO_ADMIN.email, "admin");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const now = Date.now();
@@ -48,6 +49,6 @@ for (const [index, { owner: ownerIndex, images, ...data }] of DEMO_VEHICLES.entr
   else updated++;
 }
 
-console.log(`✅ Demo data ready: ${owners.length} owners, 1 customer, ${created} vehicles created, ${updated} updated`);
-console.log(`   Logins (password "${DEMO_PASSWORD}"): ${[...DEMO_OWNERS, DEMO_CUSTOMER].map((u) => u.email).join(", ")}`);
+console.log(`✅ Demo data ready: ${owners.length} owners, 1 customer, 1 admin, ${created} vehicles created, ${updated} updated`);
+console.log(`   Logins (password "${DEMO_PASSWORD}"): ${[...DEMO_OWNERS, DEMO_CUSTOMER, DEMO_ADMIN].map((u) => u.email).join(", ")}`);
 await mongoose.disconnect();

@@ -10,6 +10,9 @@ export const DEMO_OWNERS = [
 
 export const DEMO_CUSTOMER = { name: "Demo Customer", email: "demo.customer@cholo.com" };
 
+// For reviewers: the README shares this login, so the real admin account stays private
+export const DEMO_ADMIN = { name: "Demo Admin", email: "demo.admin@cholo.com" };
+
 // Order matters: the seed lists the first vehicle as the newest (see seedDemo.ts),
 // so cars and bikes alternate and the home page shows a mix.
 export const DEMO_VEHICLES = [
