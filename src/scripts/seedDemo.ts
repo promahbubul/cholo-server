@@ -23,14 +23,26 @@ const owners = [];
 for (const o of DEMO_OWNERS) owners.push(await upsertUser(o.name, o.email, "owner"));
 await upsertUser(DEMO_CUSTOMER.name, DEMO_CUSTOMER.email, "customer");
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const now = Date.now();
+
 let created = 0;
 let updated = 0;
-for (const { owner: ownerIndex, images, ...data } of DEMO_VEHICLES) {
+for (const [index, { owner: ownerIndex, images, ...data }] of DEMO_VEHICLES.entries()) {
   const owner = owners[ownerIndex]!;
+  // Spread the listing dates: the first vehicle was "listed" today, the next one a day
+  // earlier, and so on. "Newest first" then follows the order in demoData.ts, and the
+  // vehicles do not all look listed in the same second.
+  const listedAt = new Date(now - index * DAY_MS);
   const result = await Vehicle.updateOne(
     { owner: owner._id, title: data.title },
-    { $set: { ...data, images: [...images], isAvailable: true } },
-    { upsert: true, runValidators: true } // upsert: create it if it does not exist yet
+    { $set: { ...data, images: [...images], isAvailable: true, createdAt: listedAt, updatedAt: listedAt } },
+    // upsert: create it if it does not exist yet.
+    // timestamps: false: we set createdAt and updatedAt ourselves here, so Mongoose
+    // must not add its own (it would put updatedAt back to "now").
+    // overwriteImmutable: createdAt is immutable once a document exists, and Mongoose
+    // silently drops it from updates. This seed is the one place allowed to change it.
+    { upsert: true, runValidators: true, timestamps: false, overwriteImmutable: true }
   );
   if (result.upsertedCount) created++;
   else updated++;

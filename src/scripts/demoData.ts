@@ -10,6 +10,8 @@ export const DEMO_OWNERS = [
 
 export const DEMO_CUSTOMER = { name: "Demo Customer", email: "demo.customer@cholo.com" };
 
+// Order matters: the seed lists the first vehicle as the newest (see seedDemo.ts),
+// so cars and bikes alternate and the home page shows a mix.
 export const DEMO_VEHICLES = [
   {
     "owner": 0,
@@ -27,6 +29,24 @@ export const DEMO_VEHICLES = [
     "images": [
       "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/2006_Toyota_Corolla-Axio_02.jpg/960px-2006_Toyota_Corolla-Axio_02.jpg",
       "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Toyota_Corolla_Axio_%28E160%29_front.JPG/960px-Toyota_Corolla_Axio_%28E160%29_front.JPG"
+    ]
+  },
+  {
+    "owner": 0,
+    "title": "Yamaha R15 V3",
+    "type": "bike",
+    "brand": "Yamaha",
+    "model": "YZF-R15",
+    "year": 2021,
+    "pricePerDay": 1200,
+    "location": "Dhaka",
+    "seats": 2,
+    "transmission": "manual",
+    "fuelType": "petrol",
+    "description": "Sporty 155cc bike with great handling. Helmet included.",
+    "images": [
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Yamaha_YZF-R15.jpg/960px-Yamaha_YZF-R15.jpg",
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/2014_Yamaha_YZF-R15.JPG/960px-2014_Yamaha_YZF-R15.JPG"
     ]
   },
   {
@@ -48,6 +68,24 @@ export const DEMO_VEHICLES = [
     ]
   },
   {
+    "owner": 1,
+    "title": "Suzuki Gixxer 155",
+    "type": "bike",
+    "brand": "Suzuki",
+    "model": "Gixxer",
+    "year": 2020,
+    "pricePerDay": 800,
+    "location": "Chittagong",
+    "seats": 2,
+    "transmission": "manual",
+    "fuelType": "petrol",
+    "description": "Reliable naked bike for city rides. Good mileage, helmet included.",
+    "images": [
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Suzuki_Gixxer_negra.jpg/960px-Suzuki_Gixxer_negra.jpg",
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Suzuki_Gixxer_155cc_DD_black.jpg/960px-Suzuki_Gixxer_155cc_DD_black.jpg"
+    ]
+  },
+  {
     "owner": 0,
     "title": "Honda Civic 2021",
     "type": "car",
@@ -63,6 +101,24 @@ export const DEMO_VEHICLES = [
     "images": [
       "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Honda_Civic_%282021%29_sedan_Sport_DSC_7054.jpg/960px-Honda_Civic_%282021%29_sedan_Sport_DSC_7054.jpg",
       "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/Honda_Civic_%282021%29_sedan_Sport_DSC_7057.jpg/960px-Honda_Civic_%282021%29_sedan_Sport_DSC_7057.jpg"
+    ]
+  },
+  {
+    "owner": 0,
+    "title": "Bajaj Pulsar 150",
+    "type": "bike",
+    "brand": "Bajaj",
+    "model": "Pulsar",
+    "year": 2019,
+    "pricePerDay": 600,
+    "location": "Sylhet",
+    "seats": 2,
+    "transmission": "manual",
+    "fuelType": "petrol",
+    "description": "Popular commuter bike, cheap to run. Perfect for exploring Sylhet.",
+    "images": [
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Red_Bajaj_Pulsar_outside_hotel_in_Goa.jpg/960px-Red_Bajaj_Pulsar_outside_hotel_in_Goa.jpg",
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Bajaj_Pulsar_200_NS.jpg/960px-Bajaj_Pulsar_200_NS.jpg"
     ]
   },
   {
@@ -84,6 +140,24 @@ export const DEMO_VEHICLES = [
     ]
   },
   {
+    "owner": 1,
+    "title": "Royal Enfield Classic 350",
+    "type": "bike",
+    "brand": "Royal Enfield",
+    "model": "Classic 350",
+    "year": 2022,
+    "pricePerDay": 1800,
+    "location": "Dhaka",
+    "seats": 2,
+    "transmission": "manual",
+    "fuelType": "petrol",
+    "description": "Classic cruiser for long weekend rides. Comfortable seat, strong engine.",
+    "images": [
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/Royal_Enfield_Classic_350_-_Gran_Via_-_Madrid_01.jpg/960px-Royal_Enfield_Classic_350_-_Gran_Via_-_Madrid_01.jpg",
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Royal_Enfield_Classic_350.jpg/960px-Royal_Enfield_Classic_350.jpg"
+    ]
+  },
+  {
     "owner": 0,
     "title": "Mitsubishi Pajero 2012",
     "type": "car",
@@ -102,6 +176,24 @@ export const DEMO_VEHICLES = [
     ]
   },
   {
+    "owner": 0,
+    "title": "Honda CBR150R",
+    "type": "bike",
+    "brand": "Honda",
+    "model": "CBR150R",
+    "year": 2020,
+    "pricePerDay": 1000,
+    "location": "Cox's Bazar",
+    "seats": 2,
+    "transmission": "manual",
+    "fuelType": "petrol",
+    "description": "Fully faired sports bike for the marine drive. Helmet included.",
+    "images": [
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/CBR150R_from_Penang_Malaysia.JPG/960px-CBR150R_from_Penang_Malaysia.JPG",
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Honda_CBR150R_Repsol.jpg/960px-Honda_CBR150R_Repsol.jpg"
+    ]
+  },
+  {
     "owner": 1,
     "title": "Toyota Prius Hybrid 2020",
     "type": "car",
@@ -117,6 +209,24 @@ export const DEMO_VEHICLES = [
     "images": [
       "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Toyota_Prius_%28XW60%29_Plug-in_Hybrid_IMG_9905.jpg/960px-Toyota_Prius_%28XW60%29_Plug-in_Hybrid_IMG_9905.jpg",
       "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Toyota_Prius_%28XW60%29_Plug-in_Hybrid_Automesse_Ludwigsburg_2023_1X7A0004.jpg/960px-Toyota_Prius_%28XW60%29_Plug-in_Hybrid_Automesse_Ludwigsburg_2023_1X7A0004.jpg"
+    ]
+  },
+  {
+    "owner": 1,
+    "title": "TVS Apache RTR 160 4V",
+    "type": "bike",
+    "brand": "TVS",
+    "model": "Apache RTR 160",
+    "year": 2021,
+    "pricePerDay": 700,
+    "location": "Khulna",
+    "seats": 2,
+    "transmission": "manual",
+    "fuelType": "petrol",
+    "description": "Light and quick 160cc bike, easy for beginners.",
+    "images": [
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/TVS_Apache_RTR_125_LC_2027.jpg/960px-TVS_Apache_RTR_125_LC_2027.jpg",
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/TVS_Apache_RTR_160_4V_%2853416%29.jpg/960px-TVS_Apache_RTR_160_4V_%2853416%29.jpg"
     ]
   },
   {
@@ -153,114 +263,6 @@ export const DEMO_VEHICLES = [
     "images": [
       "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/Nissan_X-Trail_%28T33%29_1X7A7179.jpg/960px-Nissan_X-Trail_%28T33%29_1X7A7179.jpg",
       "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Nissan_X-Trail_e-Power_1X7A7056.jpg/960px-Nissan_X-Trail_e-Power_1X7A7056.jpg"
-    ]
-  },
-  {
-    "owner": 0,
-    "title": "Yamaha R15 V3",
-    "type": "bike",
-    "brand": "Yamaha",
-    "model": "YZF-R15",
-    "year": 2021,
-    "pricePerDay": 1200,
-    "location": "Dhaka",
-    "seats": 2,
-    "transmission": "manual",
-    "fuelType": "petrol",
-    "description": "Sporty 155cc bike with great handling. Helmet included.",
-    "images": [
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Yamaha_YZF-R15.jpg/960px-Yamaha_YZF-R15.jpg",
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/2014_Yamaha_YZF-R15.JPG/960px-2014_Yamaha_YZF-R15.JPG"
-    ]
-  },
-  {
-    "owner": 1,
-    "title": "Suzuki Gixxer 155",
-    "type": "bike",
-    "brand": "Suzuki",
-    "model": "Gixxer",
-    "year": 2020,
-    "pricePerDay": 800,
-    "location": "Chittagong",
-    "seats": 2,
-    "transmission": "manual",
-    "fuelType": "petrol",
-    "description": "Reliable naked bike for city rides. Good mileage, helmet included.",
-    "images": [
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Suzuki_Gixxer_negra.jpg/960px-Suzuki_Gixxer_negra.jpg",
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Suzuki_Gixxer_155cc_DD_black.jpg/960px-Suzuki_Gixxer_155cc_DD_black.jpg"
-    ]
-  },
-  {
-    "owner": 0,
-    "title": "Bajaj Pulsar 150",
-    "type": "bike",
-    "brand": "Bajaj",
-    "model": "Pulsar",
-    "year": 2019,
-    "pricePerDay": 600,
-    "location": "Sylhet",
-    "seats": 2,
-    "transmission": "manual",
-    "fuelType": "petrol",
-    "description": "Popular commuter bike, cheap to run. Perfect for exploring Sylhet.",
-    "images": [
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Red_Bajaj_Pulsar_outside_hotel_in_Goa.jpg/960px-Red_Bajaj_Pulsar_outside_hotel_in_Goa.jpg",
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Bajaj_Pulsar_200_NS.jpg/960px-Bajaj_Pulsar_200_NS.jpg"
-    ]
-  },
-  {
-    "owner": 1,
-    "title": "Royal Enfield Classic 350",
-    "type": "bike",
-    "brand": "Royal Enfield",
-    "model": "Classic 350",
-    "year": 2022,
-    "pricePerDay": 1800,
-    "location": "Dhaka",
-    "seats": 2,
-    "transmission": "manual",
-    "fuelType": "petrol",
-    "description": "Classic cruiser for long weekend rides. Comfortable seat, strong engine.",
-    "images": [
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/Royal_Enfield_Classic_350_-_Gran_Via_-_Madrid_01.jpg/960px-Royal_Enfield_Classic_350_-_Gran_Via_-_Madrid_01.jpg",
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Royal_Enfield_Classic_350.jpg/960px-Royal_Enfield_Classic_350.jpg"
-    ]
-  },
-  {
-    "owner": 0,
-    "title": "Honda CBR150R",
-    "type": "bike",
-    "brand": "Honda",
-    "model": "CBR150R",
-    "year": 2020,
-    "pricePerDay": 1000,
-    "location": "Cox's Bazar",
-    "seats": 2,
-    "transmission": "manual",
-    "fuelType": "petrol",
-    "description": "Fully faired sports bike for the marine drive. Helmet included.",
-    "images": [
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/CBR150R_from_Penang_Malaysia.JPG/960px-CBR150R_from_Penang_Malaysia.JPG",
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Honda_CBR150R_Repsol.jpg/960px-Honda_CBR150R_Repsol.jpg"
-    ]
-  },
-  {
-    "owner": 1,
-    "title": "TVS Apache RTR 160 4V",
-    "type": "bike",
-    "brand": "TVS",
-    "model": "Apache RTR 160",
-    "year": 2021,
-    "pricePerDay": 700,
-    "location": "Khulna",
-    "seats": 2,
-    "transmission": "manual",
-    "fuelType": "petrol",
-    "description": "Light and quick 160cc bike, easy for beginners.",
-    "images": [
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/TVS_Apache_RTR_125_LC_2027.jpg/960px-TVS_Apache_RTR_125_LC_2027.jpg",
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/TVS_Apache_RTR_160_4V_%2853416%29.jpg/960px-TVS_Apache_RTR_160_4V_%2853416%29.jpg"
     ]
   }
 ] as const;
