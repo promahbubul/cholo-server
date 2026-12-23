@@ -145,7 +145,18 @@ export async function paymentSuccess(req: Request, res: Response) {
   const { tranId, valId } = readCallback(req);
   if (!tranId || !valId) return redirectToClient(res, "failed", { reason: "missing_data" });
 
-  const { ok, ...rest } = await confirmPayment(tranId, valId);
+  // The customer's browser is waiting on this request. If something breaks (e.g. SSLCommerz's
+  // validation API is down), send them to the "failed" page, not to a raw JSON error.
+  // The payment stays "initiated", so the IPN can still confirm it later.
+  let result: ConfirmResult;
+  try {
+    result = await confirmPayment(tranId, valId);
+  } catch (error) {
+    console.error("💥 Could not confirm payment:", error);
+    result = { ok: false, reason: "verify_error" };
+  }
+
+  const { ok, ...rest } = result;
   redirectToClient(res, ok ? "success" : "failed", rest);
 }
 
