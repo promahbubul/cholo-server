@@ -81,3 +81,42 @@ export async function validatePayment(valId: string): Promise<ValidationResult> 
     return { status: "INVALID_RESPONSE" };
   }
 }
+
+// ───────────────────────── Refunds ─────────────────────────
+// Both calls go to the same SSLCommerz endpoint; the parameters decide what it does.
+const REFUND_URL = `${BASE_URL}/validator/api/merchantTransIDvalidationAPI.php`;
+
+async function refundRequest(params: Record<string, string>) {
+  const url = new URL(REFUND_URL);
+  url.search = new URLSearchParams({ ...params, ...getCredentials(), format: "json" }).toString();
+  const res = await fetch(url);
+  try {
+    return (await res.json()) as { APIConnect?: string; status?: string; refund_ref_id?: string; errorReason?: string };
+  } catch {
+    return { status: "INVALID_RESPONSE" };
+  }
+}
+
+// Step 1: ask SSLCommerz to send money back for a payment.
+// It answers at once with a refund_ref_id, but the money moves later ("processing").
+export async function initiateRefund(input: { bankTranId: string; amount: number; remarks: string; refeId: string }) {
+  const data = await refundRequest({
+    bank_tran_id: input.bankTranId, // SSLCommerz's id of the original payment
+    refund_amount: String(input.amount),
+    refund_remarks: input.remarks,
+    refe_id: input.refeId, // our own reference: the payment's tran_id
+  });
+  const ok = data.APIConnect === "DONE" && data.status === "success" && !!data.refund_ref_id;
+  return ok
+    ? { ok: true as const, refundRefId: data.refund_ref_id! }
+    : { ok: false as const, error: data.errorReason || `SSLCommerz answered: ${data.status ?? "no status"}` };
+}
+
+// Step 2: ask how a refund is going. "refunded" = the money is back with the customer.
+export async function queryRefund(refundRefId: string) {
+  const data = await refundRequest({ refund_ref_id: refundRefId });
+  if (data.APIConnect !== "DONE") return "unknown" as const; // could not ask: try again later
+  if (data.status === "refunded") return "refunded" as const;
+  if (data.status === "failed" || data.status === "cancelled") return "failed" as const;
+  return "processing" as const;
+}

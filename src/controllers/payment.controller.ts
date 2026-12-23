@@ -8,6 +8,7 @@ import { env } from "../config/env.js";
 import { AppError } from "../utils/AppError.js";
 import { createPaymentSession, validatePayment } from "../services/sslcommerz.js";
 import { assertDatesFree, withVehicleLock } from "../services/booking.service.js";
+import { startRefund, refundBooking, refreshProcessingRefunds, checkRefund } from "../services/refund.js";
 import { listPaymentsQuerySchema, type InitPaymentInput } from "../validations/payment.validation.js";
 
 // ───────────────────────── Start a payment ─────────────────────────
@@ -95,8 +96,9 @@ async function confirmPayment(tranId: string, valId: string): Promise<ConfirmRes
   const booking = await Booking.findById(payment.booking);
   if (!booking || booking.status !== "pending") {
     // e.g. the owner cancelled the booking while the customer was on the payment page
-    payment.note = "Booking was no longer pending when payment arrived. Refund needed.";
     await payment.save();
+    // Not the customer's fault: full refund, at once
+    await startRefund(payment._id, { chargePercent: 0, reason: "Booking was no longer open when the payment arrived" });
     return { ok: false, bookingId, reason: "booking_not_pending" };
   }
 
@@ -113,8 +115,8 @@ async function confirmPayment(tranId: string, valId: string): Promise<ConfirmRes
   } catch (error) {
     if (!(error instanceof AppError && error.statusCode === 409)) throw error;
     booking.status = "cancelled";
-    payment.note = "Dates were booked by someone else while paying. Refund needed.";
     await Promise.all([booking.save(), payment.save()]);
+    await refundBooking(booking._id, { chargePercent: 0, reason: "Dates were booked by someone else while paying" });
     return { ok: false, bookingId, reason: "dates_taken" };
   }
 }
@@ -197,6 +199,8 @@ export async function paymentIpn(req: Request, res: Response) {
 
 async function sendPaymentList(req: Request, res: Response, baseFilter: Record<string, unknown>) {
   const q = listPaymentsQuerySchema.parse(req.query);
+  // Refunds still "processing": ask SSLCommerz how they are going before we show them
+  await refreshProcessingRefunds(baseFilter);
   const filter = { ...baseFilter, ...(q.status && { status: q.status }) };
 
   const [payments, total] = await Promise.all([
@@ -228,4 +232,37 @@ export async function getMyPayments(req: Request, res: Response) {
 // GET /api/payments (admin): every payment
 export async function getAllPayments(req: Request, res: Response) {
   await sendPaymentList(req, res, {});
+}
+
+// ───────────────────────── Refund actions (admin) ─────────────────────────
+
+const PAYMENT_POPULATE = [
+  { path: "customer", select: "name email" },
+  { path: "booking", select: "startDate endDate totalDays status vehicle", populate: { path: "vehicle", select: "title" } },
+];
+
+// POST /api/payments/:id/refund/check: ask SSLCommerz now, instead of waiting
+export async function checkRefundNow(req: Request, res: Response) {
+  const payment = await checkRefund(req.params.id as string);
+  if (!payment) throw new AppError(404, "Payment not found");
+  if (payment.refundStatus === "none") throw new AppError(400, "This payment has no refund");
+  await payment.populate(PAYMENT_POPULATE);
+  res.json({ success: true, message: `Refund is ${payment.refundStatus}`, data: payment });
+}
+
+// POST /api/payments/:id/refund/retry: try again a refund that failed to start.
+// Only "failed" ones: the system already decided this money must go back, so the admin
+// cannot refund an active booking from here by mistake.
+export async function retryRefund(req: Request, res: Response) {
+  const existing = await Payment.findById(req.params.id).select("refundStatus");
+  if (!existing) throw new AppError(404, "Payment not found");
+  if (existing.refundStatus !== "failed") throw new AppError(400, "Only a failed refund can be retried");
+
+  // The split (and the fee, if any) from the first attempt is kept
+  const payment = await startRefund(existing._id, { chargePercent: 0, reason: "Refund retried by admin" });
+  if (!payment) throw new AppError(400, "This refund is already being processed");
+  // The failure is already saved on the payment; tell the admin as an error
+  if (payment.refundStatus === "failed") throw new AppError(502, `SSLCommerz still refused: ${payment.refundError}`);
+  await payment.populate(PAYMENT_POPULATE);
+  res.json({ success: true, message: "Refund started again", data: payment });
 }

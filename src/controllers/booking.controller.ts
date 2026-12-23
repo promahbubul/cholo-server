@@ -7,6 +7,7 @@ import { AppError } from "../utils/AppError.js";
 import { toDate, toYmd, countDays, todayInDhaka } from "../utils/dates.js";
 import { assertDatesFree, withVehicleLock } from "../services/booking.service.js";
 import { getCommissionPercent } from "../services/settings.js";
+import { refundBooking, refreshProcessingRefunds, CUSTOMER_CANCEL_FEE_PERCENT } from "../services/refund.js";
 import { splitPrice } from "../utils/commission.js";
 import {
   listBookingsQuerySchema,
@@ -51,8 +52,37 @@ async function sendBookingList(req: Request, res: Response, baseFilter: Record<s
 
   res.json({
     success: true,
-    data: bookings,
+    data: await withRefundInfo(bookings),
     meta: { page: q.page, limit: q.limit, total, totalPages: Math.ceil(total / q.limit) },
+  });
+}
+
+// A cancelled booking that was paid has a refund. Put its status on the booking, so the
+// customer sees "Refund processing" / "Refunded" right on their booking card.
+async function withRefundInfo(bookings: InstanceType<typeof Booking>[]) {
+  const cancelledIds = bookings.filter((b) => b.status === "cancelled").map((b) => b._id);
+  if (cancelledIds.length === 0) return bookings;
+
+  const onPage = { booking: { $in: cancelledIds } };
+  await refreshProcessingRefunds(onPage); // ask SSLCommerz about refunds still on the way
+  const payments = await Payment.find({ ...onPage, status: "success", refundStatus: { $in: ["processing", "refunded", "failed"] } }).select(
+    "booking amount refundStatus refundAmount refundCharge refundedAt"
+  );
+  const byBooking = new Map(payments.map((p) => [String(p.booking), p]));
+
+  return bookings.map((b) => {
+    const p = byBooking.get(String(b._id));
+    if (!p) return b;
+    return {
+      ...b.toObject(),
+      refund: {
+        status: p.refundStatus,
+        paid: p.amount,
+        amount: p.refundAmount,
+        charge: p.refundCharge,
+        refundedAt: p.refundedAt,
+      },
+    };
   });
 }
 
@@ -172,9 +202,10 @@ export async function updateBookingDates(req: Request, res: Response) {
 const STATUS_RULES: { from: BookingStatus; to: BookingStatus; roles: UserRole[] }[] = [
   { from: "pending", to: "cancelled", roles: ["customer", "owner", "admin"] },
   { from: "paid", to: "approved", roles: ["owner"] },
-  { from: "paid", to: "cancelled", roles: ["owner", "admin"] }, // the owner declines
+  // The owner declines, the admin cancels, or the customer changes their mind (before it starts)
+  { from: "paid", to: "cancelled", roles: ["customer", "owner", "admin"] },
   { from: "approved", to: "completed", roles: ["owner"] },
-  { from: "approved", to: "cancelled", roles: ["admin"] },
+  { from: "approved", to: "cancelled", roles: ["customer", "admin"] },
 ];
 
 // PATCH /api/bookings/:id/status
@@ -197,20 +228,28 @@ export async function updateBookingStatus(req: Request, res: Response) {
   }
 
   const wasPaid = booking.status === "paid" || booking.status === "approved";
+  // A customer may cancel a paid booking only before the rental starts
+  if (wasPaid && nextStatus === "cancelled" && roleHere === "customer" && toYmd(booking.startDate) <= todayInDhaka()) {
+    throw new AppError(400, "The rental has already started, so it cannot be cancelled");
+  }
+
   booking.status = nextStatus;
   if (nextStatus === "completed") booking.completedAt = new Date(); // the owner's earning counts from now
   await booking.save();
 
-  // Money was already taken for this booking: flag the payment so the admin sees
-  // that a refund is due (counted as "refunds needed" on the admin dashboard)
+  // Money was already taken: send it back through SSLCommerz right away.
+  // The customer pays a small fee when THEY cancel; otherwise the refund is full.
+  let message = `Booking ${nextStatus}`;
   if (wasPaid && nextStatus === "cancelled") {
-    await Payment.updateOne(
-      { booking: booking._id, status: "success" },
-      { note: `Booking cancelled by ${roleHere} after payment. Refund needed.` }
-    );
+    const refund = await refundBooking(booking._id, {
+      chargePercent: roleHere === "customer" ? CUSTOMER_CANCEL_FEE_PERCENT : 0,
+      reason: `Booking cancelled by ${roleHere} after payment`,
+    });
+    if (refund?.refundStatus === "processing") message += `. A refund of ৳${refund.refundAmount} has started.`;
+    else if (refund?.refundStatus === "failed") message += ". The refund could not start yet; our team will retry it.";
   }
 
-  res.json({ success: true, message: `Booking ${nextStatus}`, data: booking });
+  res.json({ success: true, message, data: booking });
 }
 
 // DELETE /api/bookings/:id (customer or admin): remove an unpaid or cancelled booking
@@ -223,6 +262,10 @@ export async function deleteBooking(req: Request, res: Response) {
   // Paid, approved and completed bookings are records of real money, so they stay
   if (!["pending", "cancelled"].includes(booking.status)) {
     throw new AppError(400, "Only pending or cancelled bookings can be deleted");
+  }
+  // A cancelled booking that was paid has a refund attached: keep it as a record too
+  if (await Payment.exists({ booking: booking._id, status: "success" })) {
+    throw new AppError(400, "This booking was paid, so it stays in your history with its refund");
   }
 
   await booking.deleteOne();

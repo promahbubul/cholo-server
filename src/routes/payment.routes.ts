@@ -10,6 +10,8 @@ import {
   paymentIpn,
   getMyPayments,
   getAllPayments,
+  checkRefundNow,
+  retryRefund,
 } from "../controllers/payment.controller.js";
 
 const router = Router();
@@ -24,5 +26,7 @@ router.post("/ipn", paymentIpn);
 
 router.get("/my", verifyToken, verifyRole("customer"), getMyPayments);
 router.get("/", verifyToken, verifyAdmin, getAllPayments);
+router.post("/:id/refund/check", verifyToken, verifyAdmin, checkRefundNow);
+router.post("/:id/refund/retry", verifyToken, verifyAdmin, retryRefund);
 
 export default router;
