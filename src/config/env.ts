@@ -15,7 +15,8 @@ const envSchema = z.object({
   // only Google login will refuse to work until it is set.
   GOOGLE_CLIENT_ID: z.string().optional(),
   // This server's own public URL. SSLCommerz sends the customer back to it after paying.
-  SERVER_URL: z.string().url().default("http://localhost:5000"),
+  // Required in production (checked below); in development it falls back to localhost.
+  SERVER_URL: z.union([z.string().url(), z.literal("")]).optional(), // "" (an empty line in .env) = not set
   // SSLCommerz store credentials. Optional for the same reason as GOOGLE_CLIENT_ID.
   SSLC_STORE_ID: z.string().optional(),
   SSLC_STORE_PASSWORD: z.string().optional(),
@@ -26,7 +27,16 @@ const envSchema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
-});
+})
+  // A rule about two fields together, so it goes on the whole object.
+  // In production a localhost callback URL would silently break every payment:
+  // SSLCommerz would send the customer to "localhost" on THEIR own computer.
+  .superRefine((e, ctx) => {
+    if (e.NODE_ENV === "production" && !e.SERVER_URL) {
+      ctx.addIssue({ code: "custom", path: ["SERVER_URL"], message: "SERVER_URL is required in production" });
+    }
+  })
+  .transform((e) => ({ ...e, SERVER_URL: e.SERVER_URL || `http://localhost:${e.PORT}` }));
 
 const parsed = envSchema.safeParse(process.env);
 
