@@ -44,6 +44,18 @@ function sumByMonth(dateField: string, amountField: string) {
 }
 const countBy = (field: string) => ({ $group: { _id: `$${field}`, count: { $sum: 1 } } });
 
+// Money that really went back to the customer: counted only once SSLCommerz says "refunded"
+const refundedAmount = { $cond: [{ $eq: ["$refundStatus", "refunded"] }, "$refundAmount", 0] };
+// The 2% fee Cholo keeps when a customer cancels. Counted from the moment the refund starts.
+const keptCharge = { $cond: [{ $in: ["$refundStatus", ["processing", "refunded"]] }, "$refundCharge", 0] };
+
+// Add two monthly charts together (or take one away from the other with sign = -1)
+function mergeMonthly(a: SumRow[], b: SumRow[], sign: 1 | -1) {
+  const totals = new Map(a.map((r) => [r._id, r.total]));
+  for (const r of b) totals.set(r._id, (totals.get(r._id) ?? 0) + sign * r.total);
+  return [...totals].map(([_id, total]) => ({ _id, total }));
+}
+
 // The first moment of the oldest month on the chart, e.g. 1 July 2026 00:00 in Dhaka
 function chartStart(months: string[]) {
   return new Date(`${months[0]}-01T00:00:00+06:00`);
@@ -58,7 +70,7 @@ export async function customerStats(req: Request, res: Response) {
     Booking.aggregate<CountRow>([{ $match: { customer } }, countBy("status")]),
     Payment.aggregate<SumRow>([
       { $match: { customer, status: "success" } },
-      { $group: { _id: null, total: { $sum: "$amount" } } },
+      { $group: { _id: null, total: { $sum: { $subtract: ["$amount", refundedAmount] } } } },
     ]),
     Booking.countDocuments({
       customer,
@@ -121,21 +133,46 @@ export async function ownerStats(req: Request, res: Response) {
 export async function adminStats(_req: Request, res: Response) {
   const months = lastMonths(CHART_MONTHS);
 
-  const [roleRows, blockedUsers, typeRows, statusRows, revenueRows, monthlyRows, refundsNeeded, splitRows, withdrawRows, commissionPercent] =
-    await Promise.all([
+  const [
+    roleRows,
+    blockedUsers,
+    typeRows,
+    statusRows,
+    revenueRows,
+    paidMonthly,
+    refundedMonthly,
+    refundRows,
+    splitRows,
+    withdrawRows,
+    commissionPercent,
+  ] = await Promise.all([
       User.aggregate<CountRow>([countBy("role")]),
       User.countDocuments({ isBlocked: true }),
       Vehicle.aggregate<CountRow>([countBy("type")]),
       Booking.aggregate<CountRow>([countBy("status")]),
-      Payment.aggregate<SumRow & { count: number }>([
+      Payment.aggregate<SumRow & { count: number; refunded: number; charges: number }>([
         { $match: { status: "success" } },
-        { $group: { _id: null, total: { $sum: "$amount" }, count: { $sum: 1 } } },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: "$amount" },
+            count: { $sum: 1 },
+            refunded: { $sum: refundedAmount },
+            charges: { $sum: keptCharge },
+          },
+        },
       ]),
+      // Chart: money in, by the month it was paid...
       Payment.aggregate<SumRow>([
         { $match: { status: "success", paidAt: { $gte: chartStart(months) } } },
         sumByMonth("paidAt", "amount"),
       ]),
-      Payment.countDocuments({ status: "success", note: /Refund needed/ }),
+      // ...minus money sent back, in the month the refund finished
+      Payment.aggregate<SumRow>([
+        { $match: { status: "success", refundStatus: "refunded", refundedAt: { $gte: chartStart(months) } } },
+        sumByMonth("refundedAt", "refundAmount"),
+      ]),
+      Payment.aggregate<CountRow>([{ $match: { refundStatus: { $in: ["processing", "failed"] } } }, countBy("refundStatus")]),
       // Completed bookings: what the company kept, and what the owners earned
       Booking.aggregate<{ commission: number; ownerEarning: number }>([
         { $match: { status: "completed" } },
@@ -165,10 +202,13 @@ export async function adminStats(_req: Request, res: Response) {
       vehiclesByType,
       totalBookings: sum(bookingsByStatus),
       bookingsByStatus,
-      totalRevenue: revenueRows[0]?.total ?? 0,
+      // Everything customers paid, minus what was refunded. A 2% fee stays in here.
+      totalRevenue: (revenueRows[0]?.total ?? 0) - (revenueRows[0]?.refunded ?? 0),
       successfulPayments: revenueRows[0]?.count ?? 0,
-      refundsNeeded,
-      monthlyRevenue: toMonthly(months, monthlyRows),
+      totalRefunded: revenueRows[0]?.refunded ?? 0,
+      refundCharges: revenueRows[0]?.charges ?? 0, // fees kept from customer cancellations
+      refunds: toCounts(["processing", "failed"] as const, refundRows),
+      monthlyRevenue: toMonthly(months, mergeMonthly(paidMonthly, refundedMonthly, -1)),
       commissionPercent,
       totalCommission: splitRows[0]?.commission ?? 0, // the company's own income
       // Money the company holds for owners: earned minus what was already sent.
