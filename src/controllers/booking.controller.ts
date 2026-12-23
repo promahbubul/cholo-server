@@ -6,6 +6,8 @@ import type { UserRole } from "../models/user.model.js";
 import { AppError } from "../utils/AppError.js";
 import { toDate, toYmd, countDays, todayInDhaka } from "../utils/dates.js";
 import { assertDatesFree, withVehicleLock } from "../services/booking.service.js";
+import { getCommissionPercent } from "../services/settings.js";
+import { splitPrice } from "../utils/commission.js";
 import {
   listBookingsQuerySchema,
   type CreateBookingInput,
@@ -66,6 +68,8 @@ export async function createBooking(req: Request, res: Response) {
   const start = toDate(startDate);
   const end = toDate(endDate);
   const totalDays = countDays(start, end);
+  const totalPrice = totalDays * vehicle.pricePerDay; // calculated on the server, never sent by the client
+  const commissionPercent = await getCommissionPercent(); // today's rate, saved on the booking
 
   const booking = await withVehicleLock(vehicle._id, async (session) => {
     await assertDatesFree(vehicle._id, start, end, session);
@@ -79,7 +83,9 @@ export async function createBooking(req: Request, res: Response) {
           endDate: end,
           totalDays,
           pricePerDay: vehicle.pricePerDay,
-          totalPrice: totalDays * vehicle.pricePerDay, // calculated on the server, never sent by the client
+          totalPrice,
+          commissionPercent,
+          ...splitPrice(totalPrice, commissionPercent), // commissionAmount and ownerEarning
         },
       ],
       { session } // create() needs an array when we pass options like session
@@ -153,6 +159,8 @@ export async function updateBookingDates(req: Request, res: Response) {
     booking.endDate = end;
     booking.totalDays = countDays(start, end);
     booking.totalPrice = booking.totalDays * booking.pricePerDay;
+    // Same rate as when it was booked, only the price changed
+    Object.assign(booking, splitPrice(booking.totalPrice, booking.commissionPercent));
     return booking.save({ session });
   });
 
@@ -190,6 +198,7 @@ export async function updateBookingStatus(req: Request, res: Response) {
 
   const wasPaid = booking.status === "paid" || booking.status === "approved";
   booking.status = nextStatus;
+  if (nextStatus === "completed") booking.completedAt = new Date(); // the owner's earning counts from now
   await booking.save();
 
   // Money was already taken for this booking: flag the payment so the admin sees

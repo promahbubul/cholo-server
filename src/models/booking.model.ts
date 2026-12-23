@@ -20,7 +20,14 @@ const bookingSchema = new Schema(
     // this booking still costs what the customer agreed to.
     pricePerDay: { type: Number, required: true },
     totalPrice: { type: Number, required: true },
+    // The commission rate when the booking was made, saved like the price: if the admin
+    // changes the rate later, this booking keeps the split the owner was shown.
+    commissionPercent: { type: Number, required: true },
+    commissionAmount: { type: Number, required: true }, // the company's share
+    ownerEarning: { type: Number, required: true }, // totalPrice - commissionAmount
     status: { type: String, enum: BOOKING_STATUSES, default: "pending" },
+    // When the owner marked it completed. The owner's earning becomes withdrawable then.
+    completedAt: { type: Date },
   },
   { timestamps: true }
 );
