@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { Booking, datesHeldFilter, type BookingStatus } from "../models/booking.model.js";
+import { Booking, datesHeldFilter, isHoldActive, type BookingStatus } from "../models/booking.model.js";
 import { Payment } from "../models/payment.model.js";
 import { Vehicle } from "../models/vehicle.model.js";
 import type { UserRole } from "../models/user.model.js";
@@ -137,6 +137,11 @@ export async function updateBookingDates(req: Request, res: Response) {
   const booking = await findBookingFor(req.params.id as string, req.user!);
   if (booking.customer.toString() !== req.user!.id) throw new AppError(403, "Only the customer can change the dates");
   if (booking.status !== "pending") throw new AppError(400, "Only unpaid bookings can be changed");
+  // After 30 minutes the booking no longer holds any dates and cannot be paid,
+  // so new dates would not be held either. Refuse, instead of saying "updated".
+  if (!isHoldActive(booking.createdAt)) {
+    throw new AppError(400, "This booking expired because it was not paid in time. Please book again.");
+  }
 
   const { startDate, endDate } = req.body as UpdateBookingDatesInput;
   const start = toDate(startDate);
