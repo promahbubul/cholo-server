@@ -41,20 +41,27 @@ export async function listUsers(req: Request, res: Response) {
   });
 }
 
-// Admins must not lock themselves out: if the only admin demoted or blocked
-// themselves, nobody could ever reach the admin dashboard again.
-function refuseSelf(req: Request, action: string) {
+// Load the user an admin wants to change, and refuse two cases:
+// 1. Yourself: if the only admin demoted or blocked themselves, nobody could ever
+//    reach the admin dashboard again.
+// 2. Another admin: the demo admin login is shared with reviewers, so one admin must
+//    not be able to lock out the others. Admin accounts are managed with the seed scripts.
+async function findEditableUser(req: Request, action: string) {
   if (req.params.id === req.user!.id) throw new AppError(400, `You cannot ${action} your own account`);
+
+  const user = await User.findById(req.params.id).select(ADMIN_FIELDS);
+  if (!user) throw new AppError(404, "User not found");
+  if (user.role === "admin") throw new AppError(403, `You cannot ${action} another admin`);
+  return user;
 }
 
 // PATCH /api/users/:id/role (admin)
 export async function updateUserRole(req: Request, res: Response) {
-  refuseSelf(req, "change the role of");
+  const user = await findEditableUser(req, "change the role of");
   const { role } = req.body as UpdateRoleInput;
 
-  // returnDocument: "after" gives back the user AFTER the update, not before
-  const user = await User.findByIdAndUpdate(req.params.id, { role }, { returnDocument: "after" }).select(ADMIN_FIELDS);
-  if (!user) throw new AppError(404, "User not found");
+  user.role = role;
+  await user.save();
 
   // No need to touch their token: verifyToken reads the role from the database
   // on every request, so the new role applies from their very next click.
@@ -63,11 +70,11 @@ export async function updateUserRole(req: Request, res: Response) {
 
 // PATCH /api/users/:id/block (admin)
 export async function updateUserBlock(req: Request, res: Response) {
-  refuseSelf(req, "block");
+  const user = await findEditableUser(req, "block");
   const { isBlocked } = req.body as UpdateBlockInput;
 
-  const user = await User.findByIdAndUpdate(req.params.id, { isBlocked }, { returnDocument: "after" }).select(ADMIN_FIELDS);
-  if (!user) throw new AppError(404, "User not found");
+  user.isBlocked = isBlocked;
+  await user.save();
 
   res.json({ success: true, message: isBlocked ? "User blocked" : "User unblocked", data: user });
 }
